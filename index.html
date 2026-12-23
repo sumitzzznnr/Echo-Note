@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Echo Notes</title>
+<meta name="claude:search" content="A voice and text notebook. Speak or type notes, then ask questions about them by voice or typing and get answers from your saved notes. Also a voice memo and second brain app.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e8f1ee;--card:#fff;--ink:#10332f;--mut:#56706b;--line:#bcd3cd;--acc:#ffb000;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c211f;--card:#14302d;--ink:#e6f4f0;--mut:#93b1aa;--line:#2c524c}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c211f;--card:#14302d;--ink:#e6f4f0;--mut:#93b1aa;--line:#2c524c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:36rem;margin:auto;padding:1.5rem 1rem}
+h1{font-size:2.4rem;margin:0}h2{font-size:1.2rem;margin:2rem 0 .5rem}
+textarea{width:100%;min-height:5rem;padding:.8rem;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit}
+.row{display:flex;gap:.5rem;margin-top:.5rem}
+button{font:inherit;font-weight:700;border:2px solid var(--ink);background:none;color:var(--ink);border-radius:99px;padding:.55rem 1rem;cursor:pointer}
+.go{background:var(--ink);color:var(--bg)}
+.mic.on{background:var(--acc);border-color:var(--acc);color:var(--on,#10332f)}
+button:disabled{opacity:.5}
+#status,small{color:var(--mut)}
+#answer{white-space:pre-wrap;border-left:6px solid var(--acc);padding-left:.8rem;margin-top:1rem}
+#answer:empty{display:none}
+.note{background:var(--card);border-radius:4px 16px 16px 16px;padding:.8rem;margin-bottom:.6rem}
+.note p{margin:.2rem 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.note button{border:0;padding:0;font-weight:400;color:var(--mut);text-decoration:underline}
+.hero{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:1rem 0}
+.big{aspect-ratio:1/1.1;border-radius:2rem;border:0;background:var(--ink);color:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;font-size:1.15rem}
+.big b{font-size:3.5rem;line-height:1}
+.big.ask{background:var(--acc);color:var(--on,#10332f)}
+.big.on{outline:5px solid var(--acc);outline-offset:3px}
+#wake{width:100%}#wake.on{background:var(--acc);border-color:var(--acc);color:var(--on,#10332f)}
+.tips{text-align:center;color:var(--mut)}
+#app section{background:var(--card);border-radius:1.2rem;padding:1rem;margin-top:1rem}
+#app section h2{margin:0 0 .5rem}
+/* Dark mode: a separate neon night look */
+:root.night{color-scheme:dark!important;--bg:#070716!important;--card:#12122b!important;--ink:#eaf6ff!important;--mut:#9aa6d1!important;--line:#343a78!important;--acc:#3df5d0!important;--on:#04121a!important}
+.night body{background:radial-gradient(circle at 15% 0,#3b1d7a 0,transparent 45%),radial-gradient(circle at 100% 40%,#06516a 0,transparent 45%),#070716;background-attachment:fixed;min-height:100vh}
+.night h1{text-align:center;text-shadow:0 0 18px #8b5cf6}
+.night .hero{grid-template-columns:1fr}
+.night .big{aspect-ratio:auto;min-height:6.5rem;flex-direction:row;justify-content:flex-start;gap:1.2rem;padding:1rem 1.8rem;border-radius:99px;background:var(--card);color:var(--ink);border:2px solid #a78bfa;box-shadow:0 0 22px #8b5cf688}
+.night .big.ask{border-color:var(--acc);box-shadow:0 0 22px #3df5d077}
+.night .big b{font-size:2.6rem}
+.night #app section,.night .note{background:#12122bcc;border:1px solid var(--line);border-radius:6px;border-left:4px solid #a78bfa}
+.night textarea,.night input{background:#0b0b1f;color:var(--ink);border:1px solid var(--line);border-radius:6px}
+.night .go{background:var(--acc);border-color:var(--acc);color:var(--on)}
+</style>
+</head>
+<body>
+<main id="login">
+<h1>Echo Notes</h1>
+<p id="hint"></p>
+<input id="uid" aria-label="Login ID" placeholder="Login ID" autocomplete="username" style="width:100%;padding:.7rem;font:inherit;margin-bottom:.5rem">
+<input id="pw" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" style="width:100%;padding:.7rem;font:inherit">
+<div class="row"><button class="go" id="enter">Log in</button><button id="tosign">New here? Create account</button></div>
+<p id="err" role="alert"></p>
+<label>Restore a backup file<br><input id="restore" type="file" accept=".json,application/json"></label>
+</main>
+<main id="signup" hidden>
+<h1>Create account</h1>
+<p>Choose an ID and a password of 8 or more characters. A forgotten password can’t be recovered.</p>
+<input id="uid2" aria-label="New login ID" placeholder="Choose a login ID" autocomplete="username" style="width:100%;padding:.7rem;font:inherit;margin-bottom:.5rem">
+<input id="pw2" type="password" aria-label="New password" placeholder="Password" autocomplete="new-password" style="width:100%;padding:.7rem;font:inherit;margin-bottom:.5rem">
+<input id="pw3" type="password" aria-label="Confirm password" placeholder="Confirm password" autocomplete="new-password" style="width:100%;padding:.7rem;font:inherit">
+<div class="row"><button class="go" id="create">Create account</button><button id="tologin">Back to log in</button></div>
+<p id="err2" role="alert"></p>
+</main>
+<main id="app" hidden>
+<div style="text-align:right"><button id="out">Log out</button></div>
+<h1>Echo Notes</h1>
+<p id="hello"></p>
+<div class="hero">
+<button class="mic big" data-for="note"><b>🎙</b><span>Speak a note</span></button>
+<button class="mic big ask" data-for="q"><b>💬</b><span>Ask by voice</span></button>
+</div>
+<button id="wake">Turn on hands-free Echo</button>
+<p class="tips">Say <b>“Echo, take note”</b> to record, then <b>“save note”</b>.<br>Say <b>“Hey Echo”</b> and your question to ask.</p>
+<p id="status" role="status"></p>
+<div id="answer" aria-live="polite"></div>
+<button id="read" hidden>Read aloud</button>
+<section><h2>Note</h2>
+<textarea id="note" aria-label="New note" placeholder="Speak or type your note"></textarea>
+<div class="row"><button class="go" id="save">Save note</button></div></section>
+<section><h2>Question</h2>
+<textarea id="q" aria-label="Question" placeholder="Speak or type your question"></textarea>
+<div class="row"><button class="go" id="ask">Ask</button></div></section>
+<h2>Saved notes</h2>
+<input id="find" type="search" placeholder="Search notes" aria-label="Search notes" style="width:100%;padding:.5rem;font:inherit;margin-bottom:.6rem;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px">
+<div id="list"></div>
+</main>
+<main id="profile" hidden>
+<h1>Profile</h1>
+<p id="who"></p>
+<button id="night" aria-pressed="false" style="width:100%;margin-bottom:1rem">🌙 Turn dark mode on</button>
+<label for="name">Your name</label>
+<input id="name" maxlength="40" autocomplete="name" style="width:100%;padding:.7rem;font:inherit">
+<h2>Reading speed</h2>
+<select id="rate" aria-label="Reading speed" style="width:100%;padding:.6rem;font:inherit"><option value="0.75">Slow</option><option value="1" selected>Normal</option><option value="1.3">Fast</option><option value="1.7">Very fast</option></select>
+<h2>Colour design</h2>
+<div id="themes" style="display:flex;flex-wrap:wrap;gap:.5rem"></div>
+<h2>Your own colours</h2>
+<label style="display:flex;justify-content:space-between;align-items:center;margin:.5rem 0">Background<input type="color" class="pick" value="#e8f1ee" style="width:4rem;height:2.6rem"></label><label style="display:flex;justify-content:space-between;align-items:center;margin:.5rem 0">Boxes<input type="color" class="pick" value="#ffffff" style="width:4rem;height:2.6rem"></label><label style="display:flex;justify-content:space-between;align-items:center;margin:.5rem 0">Text and main button<input type="color" class="pick" value="#10332f" style="width:4rem;height:2.6rem"></label><label style="display:flex;justify-content:space-between;align-items:center;margin:.5rem 0">Highlight<input type="color" class="pick" value="#ffb000" style="width:4rem;height:2.6rem"></label>
+<p id="warn" role="status"></p>
+<div class="row"><button class="go" id="back">Back to notes</button><button id="out2">Log out</button></div>
+<p id="pmsg" role="status"></p>
+<h2>Backup</h2>
+<p>Save a locked copy of your notes to your phone. It opens only with your password. Save a new one after adding notes.</p>
+<button id="backup">Save backup to phone</button>
+<p id="bmsg" role="status"></p>
+</main>
+<nav id="bar" hidden style="position:fixed;left:0;right:0;bottom:0;text-align:center;background:var(--card);border-top:1px solid var(--line);padding:.6rem .6rem calc(.6rem + env(safe-area-inset-bottom,0px))"><button id="toprof" style="width:100%;max-width:34rem">👤 Profile</button></nav>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('status').textContent=t;
+let notes=[], key=null, vault=null;
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const b64=a=>{let s='';new Uint8Array(a).forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
+const raw=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pw,salt){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function store(){
+  if(!key)return;
+  try{
+    const k=key, {id,salt}=vault, iv=crypto.getRandomValues(new Uint8Array(12));
+    const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(JSON.stringify(notes)));
+    vault={id,salt,iv:b64(iv),data:b64(data)};
+    localStorage.setItem(slot(vault.id),JSON.stringify(vault));
+    localStorage.removeItem('echo-notes');
+  }catch(e){say('This browser could not save your notes.')}
+}
+const slot=id=>'echo-user:'+id.toLowerCase();
+// Move the earlier single account into the new layout
+const old=read('echo-vault');
+if(old){try{localStorage.setItem(slot(old.id),JSON.stringify(old));localStorage.removeItem('echo-vault')}catch(e){}}
+function showLogin(){
+  $('hint').textContent='Log in to open your notes.';
+  show('login');
+}
+// Profile: name and colour design for each account
+const themes={Classic:null,
+  Ocean:['light','#e3f0fb','#ffffff','#0b2a4a','#4a6583','#b5cfe8','#ff8a3d'],
+  Rose:['light','#fdecef','#ffffff','#4a1224','#80566a','#efc3ce','#e0457b'],
+  Forest:['light','#edf3df','#ffffff','#22330f','#5d6c47','#cad8ab','#e08a00'],
+  Lavender:['light','#f0ebfb','#ffffff','#27164d','#675a86','#d0c4ee','#f2a900'],
+  Midnight:['dark','#0d1230','#19204a','#eef0ff','#a3a9d0','#333d7a','#ffcc33']};
+let pick='Classic';
+const base=['#e8f1ee','#ffffff','#10332f','#ffb000'];
+let custom=[...base];
+const inputs=[...document.querySelectorAll('.pick')];
+const lum=h=>[1,3,5].reduce((t,i,n)=>{const c=parseInt(h.slice(i,i+2),16)/255;return t+[.2126,.7152,.0722][n]*(c<=.04?c/12.92:((c+.055)/1.055)**2.4)},0);
+const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+const profile=()=>read('echo-prof:'+vault.id.toLowerCase())||{};
+function paint(name){
+  const [bg,card,ink,acc]=custom;
+  const t=name==='Custom'?[lum(bg)<.2?'dark':'light',bg,card,ink,`color-mix(in srgb,${ink} 75%,${bg})`,`color-mix(in srgb,${ink} 25%,${bg})`,acc]:themes[name], s=document.documentElement.style;
+  const hi=t?t[6]:base[3];
+  s.setProperty('--on',ratio(hi,'#000000')>ratio(hi,'#ffffff')?'#000000':'#ffffff');
+  const shown=t?[t[1],t[2],t[3],t[6]]:base;
+  inputs.forEach((el,i)=>el.value=shown[i]);
+  $('warn').textContent=name==='Custom'&&Math.min(ratio(ink,bg),ratio(ink,card))<4.5?'This text colour may be hard to read. Try a darker or lighter one.':'';
+  s.colorScheme=t?t[0]:'';
+  ['bg','card','ink','mut','line','acc'].forEach((v,i)=>t?s.setProperty('--'+v,t[i+1]):s.removeProperty('--'+v));
+  [...$('themes').children].forEach(b=>{const on=b.dataset.t===name;b.setAttribute('aria-pressed',on);b.textContent=(on?'✓ ':'')+b.dataset.t});
+}
+inputs.forEach(el=>el.oninput=()=>{custom=inputs.map(x=>x.value);pick='Custom';paint(pick);saveProfile()});
+Object.entries(themes).forEach(([n,t])=>{
+  const b=document.createElement('button');b.dataset.t=n;b.textContent=n;
+  if(t){b.style.background=t[1];b.style.color=t[3];b.style.borderColor=t[6]}
+  b.onclick=()=>{pick=n;paint(n);saveProfile()};$('themes').append(b);
+});
+let night=false;
+function setNight(on){
+  night=on;document.documentElement.classList.toggle('night',on);
+  $('night').setAttribute('aria-pressed',on);$('night').textContent=on?'☀️ Turn dark mode off':'🌙 Turn dark mode on';
+}
+$('night').onclick=()=>{setNight(!night);saveProfile()};
+function applyProfile(){
+  const p=key&&vault?profile():read('echo-last')||{};
+  if(key)remembered(p);
+  brand(p.name);
+  setNight(p.night===true);
+  custom=Array.isArray(p.colors)&&p.colors.every(c=>/^#[0-9a-f]{6}$/i.test(c))?[...p.colors]:[...base];
+  pick=p.theme==='Custom'||themes[p.theme]!==undefined?p.theme:'Classic';paint(pick);
+  $('hello').textContent=key?'Hello, '+(p.name||vault.id)+'.':'';
+  $('name').value=p.name||'';$('who').textContent=key?'Login ID: '+vault.id:'';$('pmsg').textContent='';
+}
+function remembered(p){try{localStorage.setItem('echo-last',JSON.stringify(p))}catch(e){}}
+function brand(name){
+  const title=name?name+'’s Echo Notes':'Echo Notes';
+  document.title=title;
+  document.querySelectorAll('#login h1,#app h1').forEach(h=>h.textContent=title);
+}
+function saveProfile(){
+  const p={name:$('name').value.trim(),theme:pick,colors:custom,night};
+  try{localStorage.setItem('echo-prof:'+vault.id.toLowerCase(),JSON.stringify(p));remembered(p);$('pmsg').textContent='Saved.'}
+  catch(e){$('pmsg').textContent='This browser could not save your profile.'}
+  brand(p.name);$('hello').textContent='Hello, '+(p.name||vault.id)+'.';
+}
+$('name').oninput=saveProfile;
+$('toprof').onclick=()=>{stopCmd();if(rec)rec.stop();show('profile')};
+$('back').onclick=()=>show('app');
+$('out2').onclick=()=>$('out').click();
+
+// Keep data on the phone, plus a backup file the user controls
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+const saver=window.claude?window.claude.use('downloads'):Promise.resolve(null);
+$('backup').onclick=async()=>{
+  const msg=t=>$('bmsg').textContent=t;
+  try{
+    const d=await saver;
+    if(!d){
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({vault,profile:profile()})],{type:'application/json'}));
+      a.download='echo-notes-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);msg('Check your Downloads folder.');return}
+    await d.save({filename:'echo-notes-backup.json',data:JSON.stringify({vault,profile:profile()})});
+    msg('Backup saved.');
+  }catch(e){msg('Backup wasn’t saved. Tap the button to try again.')}
+};
+$('restore').onchange=async()=>{
+  const msg=t=>$('err').textContent=t, file=$('restore').files[0];
+  if(!file)return;
+  try{
+    const b=JSON.parse(await file.text()), v=b.vault;
+    if(![v.id,v.salt,v.iv,v.data].every(x=>typeof x==='string'))throw 0;
+    if(read(slot(v.id))){msg('That account is already on this browser. Nothing was changed.');return}
+    localStorage.setItem(slot(v.id),JSON.stringify(v));
+    localStorage.setItem('echo-prof:'+v.id.toLowerCase(),JSON.stringify(b.profile||{}));
+    $('uid').value=v.id;msg('Restored. Enter your password to log in.');
+  }catch(e){msg('That file couldn’t be restored.')}
+  finally{$('restore').value=''}
+};
+function show(page){
+  ['login','signup','app','profile'].forEach(p=>$(p).hidden=p!==page);
+  applyProfile();
+  $('bmsg').textContent='';
+  $('bar').hidden=page!=='app';
+  $('app').style.paddingBottom='6rem';
+  ['pw','pw2','pw3'].forEach(i=>$(i).value='');
+  $('err').textContent=$('err2').textContent='';
+}
+$('tosign').onclick=()=>show('signup');
+$('tologin').onclick=()=>show('login');
+async function access(isNew){
+  const id=$(isNew?'uid2':'uid').value.trim(), pw=$(isNew?'pw2':'pw').value, err=t=>$(isNew?'err2':'err').textContent=t;
+  if(!id||!pw){err('Enter your ID and password.');return}
+  if(isNew&&pw.length<8){err('Use at least 8 characters.');return}
+  if(isNew&&pw!==$('pw3').value){err('The passwords don’t match.');return}
+  const found=read(slot(id)), taken='That ID is already taken. Choose another.';
+  if(isNew&&found){err(taken);return}
+  if(!isNew&&!found){err('Wrong ID or password.');return}
+  $('enter').disabled=$('create').disabled=true;err('Please wait…');
+  try{
+    if(isNew){
+      const salt=crypto.getRandomValues(new Uint8Array(16)), k=await derive(pw,salt);
+      if(read(slot(id))){err(taken);return}
+      key=k;vault={id,salt:b64(salt)};notes=read('echo-notes')||[];await store();
+    }else{
+      const k=await derive(pw,raw(found.salt));
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw(found.iv)},k,raw(found.data));
+      notes=JSON.parse(new TextDecoder().decode(plain));key=k;vault=found;
+    }
+    $('uid2').value='';say('');show('app');draw();remember();
+  }catch(e){err(isNew?'Couldn’t create the account.':'Wrong ID or password.')}
+  finally{$('enter').disabled=$('create').disabled=false}
+}
+$('enter').onclick=()=>access(false);
+$('create').onclick=()=>access(true);
+$('pw').onkeydown=e=>{if(e.key==='Enter'&&!$('enter').disabled)access(false)};
+$('out').onclick=()=>{
+  stopCmd();
+  if(rec){rec.onresult=null;rec.stop()}
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  forget();
+  key=null;notes=[];
+  ['note','q','find','uid','uid2'].forEach(i=>$(i).value='');
+  $('answer').textContent='';$('list').textContent='';$('read').hidden=true;say('');
+  showLogin();
+};
+function draw(){
+  const f=$('find').value.toLowerCase(), list=$('list');
+  list.textContent='';
+  notes.filter(n=>n.text.toLowerCase().includes(f)).reverse().forEach(n=>{
+    const d=document.createElement('div');d.className='note';
+    const s=document.createElement('small');s.textContent=new Date(n.time).toLocaleString();
+    const p=document.createElement('p');p.textContent=n.text;
+    const b=document.createElement('button');b.textContent='Delete';
+    b.onclick=()=>{if(b.textContent==='Delete'){b.textContent='Tap again to delete';return}notes=notes.filter(x=>x!==n);store();draw()};
+    const l=document.createElement('button');l.textContent='Listen';l.style.marginRight='1rem';l.onclick=()=>speak(n.text);
+    d.append(s,p,l,b);list.append(d);
+  });
+  if(!list.children.length)list.textContent=notes.length?'No notes match.':'No notes yet. Add your first one above.';
+}
+$('save').onclick=()=>{
+  const t=$('note').value.trim();
+  if(!t){say('Write or speak a note first.');return}
+  notes.push({text:t,time:Date.now()});store();$('note').value='';draw();say('Note saved.');
+};
+$('find').oninput=draw;
+
+// Voice input
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const noMic='Voice is blocked here. Open this page in Chrome or Safari and allow the microphone, or use your keyboard’s mic.';
+let cmd=null, listening=false, taking=false;
+function stopCmd(){
+  listening=taking=false;
+  if(cmd){cmd.onresult=cmd.onend=null;cmd.abort();cmd=null}
+  $('wake').classList.remove('on');$('wake').textContent='Turn on hands-free Echo';
+}
+const add=t=>{t=t.trim();if(t)$('note').value+=($('note').value?' ':'')+t};
+let aloud=false;
+function askNow(q){taking=false;$('q').value=q;aloud=true;$('ask').click()}
+function heard(t){
+  if(window.speechSynthesis&&speechSynthesis.speaking)return;
+  const noteCall=/\b(?:take (?:a )?note,? (?:echo|eco)|(?:echo|eco),? take (?:a )?note)\b/i;
+  let m=t.match(noteCall)||(taking==='ask'&&t.match(/^take (?:a )?note\b/i));
+  if(m){taking='note';say('Taking your note. Say “save note” when done.');t=t.slice(m.index+m[0].length)}
+  else if(!taking){
+    m=t.match(/\b(?:(?:hey|hay|hi),? )?(?:echo|eco)\b/i);
+    if(!m)return;
+    const q=t.slice(m.index+m[0].length).replace(/^[\s,.?]+/,'');
+    if(q)askNow(q);else{taking='ask';say('Yes? Ask your question.')}
+    return;
+  }
+  if(taking==='ask'){askNow(t);return}
+  const end=t.match(/\b(save|cancel) (?:the )?note\b/i);
+  if(!end){add(t);return}
+  taking=false;
+  if(end[1].toLowerCase()==='save'){add(t.slice(0,end.index));$('save').click()}
+  else{$('note').value='';say('Note cancelled.')}
+}
+function listen(){
+  cmd=new SR();cmd.lang=navigator.language.startsWith('en')?navigator.language:'en-US';
+  cmd.onresult=e=>heard(e.results[0][0].transcript);
+  cmd.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture','network'].includes(e.error)){stopCmd();say(noMic)}};
+  cmd.onend=()=>setTimeout(()=>{if(listening)try{listen()}catch(e){stopCmd();say(noMic)}},250);
+  cmd.start();
+}
+let rec=null;
+document.querySelectorAll('.mic[data-for]').forEach(btn=>btn.onclick=()=>{
+  stopCmd();
+  if(rec){rec.stop();return}
+  const box=$(btn.dataset.for);
+  if(!SR){say(noMic);box.focus();return}
+  const label=btn.dataset.for==='q'?'Ask by voice':'Speak a note';
+  const start=btn.dataset.for==='q'||!box.value?'':box.value+' ';
+  let got=false;
+  try{
+    rec=new SR();rec.lang=navigator.language;rec.continuous=true;rec.interimResults=true;
+    rec.onresult=e=>got=box.value=start+[...e.results].map(r=>r[0].transcript).join('');
+    rec.onerror=()=>{say(noMic)};
+    rec.onend=()=>{rec=null;btn.classList.remove('on');btn.querySelector('span').textContent=label;if(got&&key&&btn.dataset.for==='q'){aloud=true;$('ask').click()}};
+    rec.start();btn.classList.add('on');btn.querySelector('span').textContent='Tap to stop';say('Listening…');
+  }catch(e){rec=null;say(noMic)}
+});
+
+$('wake').onclick=()=>{
+  if(listening){stopCmd();say('Voice commands off.');return}
+  if(!SR){say(noMic);return}
+  if(rec)rec.stop();
+  try{listening=true;listen();$('wake').classList.add('on');$('wake').textContent='Listening. Tap to stop';say('Listening for “Echo”.')}
+  catch(e){stopCmd();say(noMic)}
+};
+
+// Questions
+const ready=window.claude?window.claude.use('sample'):Promise.resolve(null);
+$('ask').onclick=async()=>{
+  const q=$('q').value.trim();
+  if(rec)rec.stop();
+  if(!q){say('Ask a question first.');return}
+  if(!notes.length){say('Save a note first.');return}
+  $('ask').disabled=true;say('Reading your notes…');$('answer').textContent='';$('read').hidden=true;
+  try{
+    const sample=await ready;
+    if(!sample){
+      const skip=['what','when','where','which','the','and','for','did','does','have','was','are','about','note','notes'];
+      const words=q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w=>w.length>2&&!skip.includes(w));
+      const hits=notes.map(n=>({n,s:words.filter(w=>n.text.toLowerCase().includes(w)).length})).filter(h=>h.s).sort((a,b)=>b.s-a.s||b.n.time-a.n.time).slice(0,3);
+      const out=hits.length?hits.map(h=>new Date(h.n.time).toLocaleDateString()+': '+h.n.text).join('\n'):'I found no note about that.';
+      $('answer').textContent=out;$('read').hidden=!window.speechSynthesis;say('');speak(out);return;
+    }
+    const data=notes.slice(-200).map(n=>`[${new Date(n.time).toString()}] ${n.text}`).join('\n');
+    const r=await sample(`Answer the question using only these notes. If they don't contain the answer, say so. Be brief, mention the note's date when useful, and reply in the question's language. Now: ${new Date()}\n\nNOTES:\n${data}\n\nQUESTION: ${q}`,
+      {cache:false,onText:({text})=>{if(key)$('answer').textContent=text}});
+    if(!key)return;
+    $('answer').textContent=r.text;$('read').hidden=!window.speechSynthesis;say('');
+    if(window.speechSynthesis)speak(r.text);
+  }catch(e){say('Couldn’t get an answer. Wait a moment, then tap Ask again.')}
+  finally{$('ask').disabled=false;aloud=false}
+};
+$('read').onclick=()=>speak($('answer').textContent);
+function speak(t){
+  if(!window.speechSynthesis){say('This browser can’t read aloud.');return}
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.rate=Number($('rate').value);speechSynthesis.speak(u);
+}
+try{$('rate').value=localStorage.getItem('echo-rate')||'1'}catch(e){}
+$('rate').onchange=()=>{try{localStorage.setItem('echo-rate',$('rate').value)}catch(e){}speak('This is how fast I will read.')};
+showLogin();
+
+// Stay logged in: keep the non-exportable key, never the password
+function session(mode,work){
+  return new Promise((ok,no)=>{
+    const open=indexedDB.open('echo',1);
+    open.onupgradeneeded=()=>open.result.createObjectStore('s');
+    open.onerror=()=>no(open.error);
+    open.onsuccess=()=>{
+      const db=open.result, tx=db.transaction('s',mode), r=work(tx.objectStore('s'));
+      tx.oncomplete=()=>{db.close();ok(r.result)};
+      tx.onabort=()=>{db.close();no(tx.error)};
+    };
+  });
+}
+const remember=()=>session('readwrite',s=>s.put({id:vault.id,key},'me')).catch(()=>say('This browser can’t keep you logged in.'));
+const forget=()=>session('readwrite',s=>s.delete('me')).catch(()=>{});
+(async()=>{
+  try{
+    const me=await session('readonly',s=>s.get('me'));
+    const found=me&&read(slot(me.id));
+    if(!found||key)return;
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:raw(found.iv)},me.key,raw(found.data));
+    if(key)return;
+    notes=JSON.parse(new TextDecoder().decode(plain));key=me.key;vault=found;
+    show('app');draw();
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
